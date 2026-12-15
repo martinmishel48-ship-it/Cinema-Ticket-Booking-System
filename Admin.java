@@ -1,7 +1,12 @@
-package Shows;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
-/** The admin: manages movies, halls and shows,date,price, and reads the reports. */
+
+/** The admin: manages movies and their shows. */
 public class Admin extends User {
+    private static final ArrayList<Movies> movies = new ArrayList<>();
+    private static final ArrayList<Shows> shows = new ArrayList<>();
+    private static int nextMovieId = 1;
 
     public Admin(String username, String password) {
         super(username, password);
@@ -11,26 +16,85 @@ public class Admin extends User {
 
     public String toFileLine() { return "ADMIN;" + username + ";" + password; }
 
-    public Movies addMovie(String name) { return Movies.addMovie(name); }
-    public void deleteMovie(int movieId) { Movies.deleteMovie(movieId); }
-
-    public Hall addHall(int rows, int cols) { return Shows.addHall(rows, cols); }
-    public void updateHall(int hallId, int rows, int cols) { Shows.updateHall(hallId, rows, cols); }
-    public void deleteHall(int hallId) { Shows.deleteHall(hallId); }
-
-    public Shows addShow(int movieId, int hallId, String date, String time, double price) {
-        return Shows.addShow(movieId, hallId, date, time, price);
+    public Movies addMovie(String name) {
+        Movies movie = new Movies(name, nextMovieId++);
+        movies.add(movie);
+        return movie;
     }
-    public void updateShow(int showId, String date, String time, double price) {
-        Shows.updateShow(showId, date, time, price);
-    }
-    public void deleteShow(int showId) { Shows.deleteShow(showId); }
 
-    public void markUsed(int bookingId) { Shows.markUsed(bookingId); }
+    public void deleteMovie(int movieId) {
+        Movies movie = findMovie(movieId);
+        if (movie == null) {
+            return;
+        }
 
-    public ArrayList<Booking> bookingReport(String movie, String showId, String date) {
-        return Shows.filterBookings(movie, showId, date);
+        movies.remove(movie);
+        shows.removeAll(movie.shows);
     }
-    public double revenue(String fromDate, String toDate) { return Shows.revenue(fromDate, toDate); }
-    public ArrayList<String> popularMovies() { return Shows.popularMovies(); }
+
+    public Shows addShow(int movieId, int hallId, String date, String time, int price) {
+        Movies movie = findMovie(movieId);
+        if (movie == null) {
+            throw new IllegalArgumentException("Movie not found: " + movieId);
+        }
+
+        LocalDate showDate = LocalDate.parse(date);
+        LocalTime showTime = LocalTime.parse(time);
+        Shows show = new Shows(
+            hallId,
+            price,
+            showTime.getMinute(),
+            showTime.getHour(),
+            showDate.getDayOfMonth(),
+            showDate.getMonthValue(),
+            showDate.getYear()
+        );
+
+        movie.shows.add(show);
+        shows.add(show);
+        return show;
+    }
+
+    public void updateShow(int showId, String date, String time, int price) {
+        Shows show = findShow(showId);
+        if (show == null) {
+            throw new IllegalArgumentException("Show not found: " + showId);
+        }
+
+        LocalDate showDate = LocalDate.parse(date);
+        LocalTime showTime = LocalTime.parse(time);
+        show.setDate(showDate.getDayOfMonth(), showDate.getMonthValue(), showDate.getYear());
+        show.setTime(showTime.getHour(), showTime.getMinute());
+        show.setPrice(price);
+    }
+
+    public void deleteShow(int showId) {
+        Shows show = findShow(showId);
+        if (show == null) {
+            return;
+        }
+
+        shows.remove(show);
+        for (Movies movie : movies) {
+            movie.shows.remove(show);
+        }
+    }
+
+    private Movies findMovie(int movieId) {
+        for (Movies movie : movies) {
+            if (movie.getMovieID() == movieId) {
+                return movie;
+            }
+        }
+        return null;
+    }
+
+    private Shows findShow(int showId) {
+        for (Shows show : shows) {
+            if (show.getId() == showId) {
+                return show;
+            }
+        }
+        return null;
+    }
 }
